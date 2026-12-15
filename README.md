@@ -57,7 +57,7 @@ AI 会按传统六爻（纳甲筮法）的规矩把卦盘装出来并解读给�
 在侧栏打开 **「插件」→「添加插件」**，输入下面任一来源：
 
 - **npm（推荐）**：`dsh-liuyao`
-- **GitHub**：`github:lctfwyt/dsh-liuyao`（指定版本在末尾加 tag，如 `github:lctfwyt/dsh-liuyao#v0.2.1`）
+- **GitHub**：`github:lctfwyt/dsh-liuyao`（指定版本在末尾加 tag，如 `github:lctfwyt/dsh-liuyao#v0.2.2`）
 
 ### 方式三：命令行
 
