@@ -1,5 +1,6 @@
 /**
  * 从 DSH 安装包重新枚举 `--dsw-*` 主题 token，刷新 `test/dsw-theme-tokens.json`。
+ * DSH 0.3+ 从 `dsh-client-ui-theme/lib/client.js` 的自定义属性定义中取；旧版回退扫描 dist CSS。
  *
  * 为什么需要它：`test/client-ui.test.js` 用这张快照拦住「样式里写了 DSH 不存在的
  * token」这类笔误（曾经把 `--dsw-alias-brand-primary`——一个前景/强调色 token——
@@ -36,7 +37,43 @@ export const resolveAsar = (explicit) => asarCandidates(explicit).find((candidat
 /** Web 前端 dist 在 asar 里的路径前缀。 */
 export const DIST_PREFIX = 'dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist';
 
+/** 0.3+ 的主题客户端产物（token 定义已编译进 JS）。 */
+export const THEME_PREFIX = 'dsh/node_modules/@deepseek-ai/dsh-client-ui-theme';
+export const THEME_CLIENT_ENTRY = `${THEME_PREFIX}/lib/client.js`;
+export const CLI_PACKAGE_ENTRY = 'dsh/node_modules/@deepseek-ai/dsh/package.json';
+
 const OUT_FILE = join(dirname(fileURLToPath(import.meta.url)), '..', 'test', 'dsw-theme-tokens.json');
+
+/** 只枚举自定义属性**定义**（`--dsw-x:`），不把 `var(--dsw-x)` 引用当成已定义。 */
+export const extractThemeTokens = (text) => [...new Set(
+  [...text.matchAll(/(--dsw-[a-z0-9-]+)\s*:/g)].map((match) => match[1]),
+)].sort();
+
+/** 在已打开的 asar 里取当前版本的主题 token；新版优先，0.2.x 回退旧 CSS。 */
+export const collectThemeSnapshot = (archive) => {
+  const themeClient = archive.readEntry(THEME_CLIENT_ENTRY);
+  if (themeClient !== null) {
+    const tokens = extractThemeTokens(themeClient);
+    if (tokens.length === 0) throw new Error(`${THEME_CLIENT_ENTRY} 中没有找到 --dsw-* 定义`);
+    return { kind: 'theme-client', files: [THEME_CLIENT_ENTRY], tokens };
+  }
+
+  const cssFiles = archive.listFiles(DIST_PREFIX).filter((file) => file.endsWith('.css'));
+  if (cssFiles.length === 0) throw new Error(`找不到 ${THEME_CLIENT_ENTRY}，也没有 ${DIST_PREFIX} 下的 CSS`);
+  const tokens = extractThemeTokens(cssFiles.map((file) => archive.readEntry(file) ?? '').join('\n'));
+  if (tokens.length === 0) throw new Error(`${DIST_PREFIX} 的 CSS 中没有找到 --dsw-* 定义`);
+  return { kind: 'legacy-css', files: cssFiles, tokens };
+};
+
+const readDshVersion = (archive) => {
+  const manifest = archive.readEntry(CLI_PACKAGE_ENTRY);
+  if (manifest === null) return null;
+  try {
+    return JSON.parse(manifest).version ?? null;
+  } catch {
+    return null;
+  }
+};
 
 /**
  * 用最小的 asar 读取器打开归档（只读头部 + 按需读取条目，不依赖任何第三方包）。
@@ -51,7 +88,8 @@ export const openArchive = (asarPath) => {
   const headerBuffer = Buffer.alloc(headerSize);
   readSync(fd, headerBuffer, 0, headerSize, 16);
   const header = JSON.parse(headerBuffer.toString('utf8'));
-  const baseOffset = 16 + headerSize;
+  // 条目 offset 相对于数据区；数据区从「16 字节文件头 + JSON 头」按 4 字节对齐后开始。
+  const baseOffset = Math.ceil((16 + headerSize) / 4) * 4;
 
   const nodeAt = (path) => {
     let current = header;
@@ -96,27 +134,27 @@ const main = () => {
     process.exit(1);
   }
   const archive = openArchive(asarPath);
-  const cssFiles = archive.listFiles(DIST_PREFIX).filter((file) => file.endsWith('.css'));
-  if (cssFiles.length === 0) {
-    console.error(`在 ${asarPath} 里找不到 ${DIST_PREFIX} 下的 CSS`);
+  let collected;
+  try {
+    collected = collectThemeSnapshot(archive);
+  } catch (error) {
+    console.error(`${asarPath}：${String(error?.message ?? error)}`);
     process.exit(1);
   }
-
-  const tokens = new Set();
-  for (const file of cssFiles) {
-    const text = archive.readEntry(file) ?? '';
-    for (const match of text.matchAll(/--dsw-[a-z0-9-]+/g)) tokens.add(match[0]);
-  }
-  const sorted = [...tokens].sort();
+  const { tokens: sorted, files } = collected;
+  const version = readDshVersion(archive);
+  const source = files.map((file) => file.replace('dsh/node_modules/@deepseek-ai/', '')).join(' + ');
   writeFileSync(OUT_FILE, `${JSON.stringify({
-    note: 'DSH Web 前端 dist/*.css 里出现的全部 --dsw-* 主题 token（快照）。client.js 只允许使用这张表里的 token；用到表外 token 视为笔误，测试会失败。',
-    source: cssFiles.map((file) => file.replace(`${DIST_PREFIX}/`, '')).join(' + '),
-    capturedFrom: 'DeepSeek Harness app.asar',
+    note: 'DSH 运行版本实际定义的 --dsw-* 主题 token 快照（只枚举自定义属性定义，不含 var() 引用）。client.js 只允许使用这张表里的 token；表外名称视为笔误，测试会失败。',
+    source,
+    capturedFrom: version === null ? 'DeepSeek Harness app.asar' : `DeepSeek Harness ${version} app.asar`,
+    dshVersion: version,
     tokens: sorted,
   }, null, 2)}\n`, 'utf8');
 
   console.log(`已写入 ${OUT_FILE}`);
-  console.log(`来源 CSS：${cssFiles.map((file) => file.split('/').pop()).join(' + ')}`);
+  console.log(`DSH 版本：${version ?? '(未读到清单)'}`);
+  console.log(`来源（${collected.kind === 'theme-client' ? '主题客户端产物' : '旧版 dist CSS'}）：${source}`);
   console.log(`token 数：${sorted.length}`);
 };
 
