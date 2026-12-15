@@ -62,6 +62,24 @@ test('bundle 结构与注册调用符合约定', () => {
   }
 });
 
+test('样式随 apply 挂载；HMR 换包与卸载只清理各自创建的节点', () => {
+  const fresh = loadClient();
+  assert.equal(fresh.styleElements.length, 1);
+  const first = fresh.styleElements[0];
+  const effectsOfStyle = () => fresh.calls.effects.filter((entry) => entry.label === 'liuyao: style');
+  assert.equal(effectsOfStyle().length, 1);
+
+  // 模拟换包时新实例先 apply、旧实例后 dispose：旧节点已被换下，旧清理不得误删新样式。
+  fresh.exports.apply(fresh.ctx);
+  assert.equal(fresh.styleElements.length, 1);
+  assert.notEqual(fresh.styleElements[0], first);
+  const [firstEffect, secondEffect] = effectsOfStyle();
+  firstEffect.dispose();
+  assert.equal(fresh.styleElements.length, 1);
+  secondEffect.dispose();
+  assert.equal(fresh.styleElements.length, 0);
+});
+
 test('客户端六十四卦名表与引擎表逐项一致', () => {
   const engine = Object.entries(HEXAGRAM_NAMES).flatMap(([upper, row]) => Object.entries(row).map(([lower, name]) => `${upper}${lower}=${name}`)).sort();
   const clientSide = Object.entries(internals.HEX_NAMES).flatMap(([upper, row]) => Object.entries(row).map(([lower, name]) => `${upper}${lower}=${name}`)).sort();

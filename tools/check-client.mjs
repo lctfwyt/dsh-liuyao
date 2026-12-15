@@ -24,11 +24,12 @@ export const PACKAGE_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const EXPECTED_ID = 'dsh-liuyao';
 
 /**
- * 客户端 bundle 允许 require 的 DSH seed 模块。
+ * 0.2.x 的固定 seed 模块清单（离线自检沿用，不是 0.3+ 的运行图契约）。
  *
  * 取值来自前端产物的 seed 注册表：0.2.0-rc.2 是 `function rM()`（9 项），
  * 0.2.1-rc.2 改名 `SZ()` 并追加 `zod` 与 `@tanstack/react-virtual`（11 项），
- * 原 9 项 specifier 一字未改。这里存的是两版并集；`lib/client.js` 只用 `react`。
+ * 原 9 项 specifier 一字未改。0.3 起改为动态模块图，`react` 由 `ui-react` 提供；
+ * 本插件只用 `react`，升级时按实际启动图核对。
  */
 export const SEED_SPECIFIERS = [
   'react',
@@ -66,9 +67,10 @@ export const createStubContext = () => {
   };
   const ctx = {
     effect: (callback, label) => {
-      calls.effects.push({ label });
       const dispose = callback();
-      return typeof dispose === 'function' ? dispose : () => {};
+      const close = typeof dispose === 'function' ? dispose : () => {};
+      calls.effects.push({ label, dispose: close });
+      return close;
     },
     locale: {
       register: (namespace, dictionaries) => {
@@ -97,7 +99,7 @@ export const createStubContext = () => {
 /**
  * 在模拟环境中加载 `lib/client.js`。
  *
- * @returns `{ id, exports, calls, styleInjected }`。
+ * @returns `{ id, exports, calls, styleInjected, styleElements, ctx }`。
  *   - `id`：bundle 声明的插件 id。
  *   - `exports`：factory 的返回值（`apply` / `inject` / `__internals`）。
  *   - `calls`：stub ctx 上记录到的注册调用。
@@ -108,10 +110,30 @@ export const loadClient = ({ source, cryptoStub } = {}) => {
 
   const registrations = [];
   const styleTags = [];
+  const detach = (element) => {
+    const index = styleTags.indexOf(element);
+    if (index >= 0) styleTags.splice(index, 1);
+    element.parentNode = null;
+  };
   const documentStub = {
-    head: { appendChild: (element) => styleTags.push(element) },
-    createElement: () => ({ setAttribute: () => {}, textContent: '' }),
-    querySelector: () => null,
+    head: {
+      appendChild: (element) => {
+        element.parentNode = documentStub.head;
+        styleTags.push(element);
+        return element;
+      },
+    },
+    createElement: () => {
+      const element = {
+        textContent: '',
+        parentNode: null,
+        setAttribute: () => {},
+        remove: () => detach(element),
+      };
+      return element;
+    },
+    querySelector: (selector) => (selector === 'style[data-plugin="dsh-liuyao"]' ? styleTags[0] ?? null : null),
+    querySelectorAll: (selector) => (selector === 'style[data-plugin="dsh-liuyao"]' ? [...styleTags] : []),
   };
   const windowStub = {
     __ModuleLoader__: {
@@ -186,6 +208,8 @@ export const loadClient = ({ source, cryptoStub } = {}) => {
     calls,
     required: [...required],
     styleInjected: styleTags.length,
+    styleElements: styleTags,
+    ctx,
   };
 };
 
