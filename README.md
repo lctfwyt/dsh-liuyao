@@ -12,9 +12,11 @@ AI 会按传统六爻（纳甲筮法）的规矩把卦盘装出来并解读给�
 > for that specific question. The chart is drawn as a standard six-line card in the
 > conversation, and every cast is kept in a local case archive.
 >
-> **Install** — add `dsh-liuyao` (or `github:lctfwyt/dsh-liuyao`) in the Plugins page, or
-> `dsh plugin --profile desktop add dsh-liuyao` from a shell (use `--profile web` if you
-> run `dsh web`). Then restart DeepSeek Harness — the desktop app has no page refresh.
+> **Install** — search `dsh-liuyao` in the [dsh-market](https://github.com/dsh-market/dsh-market)
+> plugin market (if installed), add `dsh-liuyao` (npm) or `github:lctfwyt/dsh-liuyao`
+> (GitHub) on the Plugins page, or run `dsh plugin --profile desktop add dsh-liuyao`
+> (desktop) / `dsh plugin --profile web add dsh-liuyao` (`dsh web`). Then restart the
+> corresponding client — the desktop app has no page refresh.
 > The cast panel sits above the message box, collapsed to one line by default.
 >
 > **Note** — the plugin's own panel labels are Chinese-only for now; the model answers in
@@ -46,23 +48,16 @@ AI 会按传统六爻（纳甲筮法）的规矩把卦盘装出来并解读给�
 
 装完需要**重启对应的客户端**，输入框上方才会出现「六爻起卦」面板。
 
-### 方式一：从 npm 安装（推荐）
+### 方式一：插件市场
 
-在 DeepSeek Harness 的**侧栏找到「插件」→ 添加插件**，输入包名：
+装了第三方 [dsh-market](https://github.com/dsh-market/dsh-market)（包名 `dshmarket`）的话，在侧栏打开 **「插件」→「插件市场」→「发现」**，搜索 `dsh-liuyao`，点 **「安装」**。
 
-```
-dsh-liuyao
-```
+### 方式二：插件页（npm / GitHub）
 
-### 方式二：从 GitHub 安装
+在侧栏打开 **「插件」→「添加插件」**，输入下面任一来源：
 
-同样是**「插件」→ 添加插件**，输入：
-
-```
-github:lctfwyt/dsh-liuyao
-```
-
-想装某个具体版本就带上 tag，例如 `github:lctfwyt/dsh-liuyao#v0.2.1`。
+- **npm（推荐）**：`dsh-liuyao`
+- **GitHub**：`github:lctfwyt/dsh-liuyao`（指定版本在末尾加 tag，如 `github:lctfwyt/dsh-liuyao#v0.2.1`）
 
 ### 方式三：命令行
 
@@ -184,13 +179,16 @@ AI 会自己完成起卦和解读，并把卦盘画出来。
 
 ## 卸载
 
-在 DeepSeek Harness 的**插件**页面里找到本插件，移除即可，然后重启。
+按安装渠道一一对应地卸载，然后重启对应客户端：
 
-```bash
-dsh plugin --profile desktop remove dsh-liuyao
-```
+| 安装时用的渠道 | 对应卸载方式 |
+| --- | --- |
+| 插件市场 | 在 **「插件」→「插件市场」→「已安装」**找到本插件，点 **「卸载」** 并确认。 |
+| 插件页（npm / GitHub） | 在 **「插件」页**找到本插件，点 **「卸载」** 并确认。 |
+| 命令行 · 桌面版 | `dsh plugin --profile desktop remove dsh-liuyao` |
+| 命令行 · `dsh web` 网页版 | `dsh plugin --profile web remove dsh-liuyao` |
 
-卸载**不会删除你的卦例**——它们存在数据目录的 `liuyao/cases.json`，需要的话可以手动备份。
+命令行卸载只按包名，不必重复安装时的 npm / GitHub 来源。卸载**不会删除你的卦例**——它们存在数据目录的 `liuyao/cases.json`，需要的话可以手动备份。
 
 ---
 
