@@ -1,8 +1,8 @@
 {
   "note": "DSH 运行版本实际定义的 --dsw-* 主题 token 快照（只枚举自定义属性定义，不含 var() 引用）。client.js 只允许使用这张表里的 token；表外名称视为笔误，测试会失败。",
   "source": "dsh-client-ui-theme/lib/client.js",
-  "capturedFrom": "DeepSeek Harness 0.3.0-rc.2 app.asar",
-  "dshVersion": "0.3.0-rc.2",
+  "capturedFrom": "DeepSeek Harness 0.4.0-rc.2 app.asar",
+  "dshVersion": "0.4.0-rc.2",
   "tokens": [
     "--dsw-alias-appearance-selected-border",
     "--dsw-alias-appearance-selected-fill",
